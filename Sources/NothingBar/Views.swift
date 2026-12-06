@@ -3,6 +3,36 @@ import ServiceManagement
 
 // MARK: - UI
 
+/// A segmented control that fills the panel's width (the native one keeps its intrinsic size).
+struct Segmented<T: Equatable>: View {
+    var name: String
+    var options: [(String, T)]
+    var selection: T
+    var onSelect: (T) -> Void
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(options.indices, id: \.self) { i in
+                let (title, value) = options[i], on = value == selection
+                Button { onSelect(value) } label: {
+                    Text(title)
+                        .frame(maxWidth: .infinity, minHeight: 24)
+                        .background(RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .fill(on ? Color.primary.opacity(0.18) : .clear)
+                            .shadow(color: .black.opacity(on ? 0.15 : 0), radius: 1, y: 0.5))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+            }
+        }
+        .padding(2)
+        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(0.07)))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text(name))
+    }
+}
+
 /// A switch drawn in SwiftUI (matches the system look, and renders correctly in screenshots).
 struct PillSwitch: ToggleStyle {
     var accessibilityName: String
@@ -33,7 +63,7 @@ struct BatteryCell: View {
             Group {
                 switch art {
                 case .bud(let side): BudView(side: side, dimmed: bat == nil).frame(height: 74)
-                case .chargingCase: CaseView().opacity(bat == nil ? 0.35 : 1).frame(height: 46).frame(height: 74, alignment: .bottom)
+                case .chargingCase: CaseView().opacity(bat == nil ? 0.35 : 1).frame(height: 60).frame(height: 74, alignment: .bottom)
                 }
             }
             Text(label).font(.caption).foregroundStyle(.white.opacity(0.55))
@@ -120,9 +150,8 @@ struct PanelView: View {
                         }
                     }
                     if m.noise?.isANC == true {
-                        Picker("Strength", selection: Binding(get: { m.noise ?? .ancHigh }, set: { m.setNoise($0) })) {
-                            Text("Low").tag(Noise.ancLow); Text("High").tag(Noise.ancHigh)
-                        }.pickerStyle(.segmented).labelsHidden()
+                        Segmented(name: "ANC strength", options: [("Low", Noise.ancLow), ("High", Noise.ancHigh)],
+                                  selection: m.noise ?? .ancHigh) { m.setNoise($0) }
                     }
                 }
 
@@ -147,6 +176,7 @@ struct PanelView: View {
 
                 Button { m.toggleRing() } label: {
                     Label(m.ringing ? "Stop Sound" : "Play Sound to Find", systemImage: m.ringing ? "speaker.slash" : "speaker.wave.3")
+                        .frame(maxWidth: .infinity)
                 }
             } else {
                 Text("Connect your earbuds in Bluetooth settings to control them here.")

@@ -158,7 +158,7 @@ The protocol details come from the community's reverse-engineering work:
 - [BudsLink](https://github.com/maniacx/BudsLink) by maniacx: the ear (1) command set and value tables
 - [Creating a Linux controller for the Nothing Ear (2)](https://bharadwaj-raju.github.io/posts/nothing-ear-2-on-linux) by Bharadwaj Raju: packet framing and captures
 
-The earbud and case illustrations in `Resources/Art` were generated with Google Gemini.
+The earbud and case illustrations in `Resources/Art` were generated with Google Gemini; the menu bar icon is made from the earbud illustration.
 
 ## Disclaimer
 

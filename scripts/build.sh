@@ -37,7 +37,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </dict></plist>
 PLIST
 
-cp Resources/Art/*.svg Resources/Art/*.png "$APP/Contents/Resources/"
+cp Resources/Art/* "$APP/Contents/Resources/"
 
 SOURCES=(Sources/NothingBar/*.swift)
 for ARCH in arm64 x86_64; do
