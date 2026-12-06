@@ -23,17 +23,19 @@ Nothing doesn't make a Mac app for its earbuds, so on macOS the ear (1) is just 
 
 - **Shows up only when you need it.** The menu bar icon appears when your ear (1) connects and disappears when it disconnects. No Dock icon, no window.
 - **Battery levels** for the left bud, right bud and case, with charging indicators. They update live.
-- **Noise control:** Off, Transparency and Noise Cancellation, with Low/High strength.
+- **Noise control:** Off, Transparency and ANC (active noise cancellation), with Low/High strength.
 - **EQ presets:** Balanced, Voice, More Treble and More Bass.
 - **Low latency mode** for games and video.
 - **Find my earbuds:** plays a sound through the buds.
 - **Firmware version** at a glance.
 - **Opens at login**, so it's always ready (you can turn this off).
 - **Light and dark mode**, and native SwiftUI throughout.
+- **Sandboxed and private:** runs in the App Sandbox with Bluetooth as its only permission. No network, no analytics.
 
 ## Install
 
 1. Download `NothingBar-<version>.zip` from the [latest release](../../releases/latest).
+   Optionally [verify it](SECURITY.md#verifying-a-download) with the release's `SHA256SUMS.txt` or `gh attestation verify`.
 2. Unzip it and drag **NothingBar.app** into your **Applications** folder.
 3. Open it. Release builds aren't notarized by Apple, so the first time macOS will say it can't verify the developer:
    - Open **System Settings → Privacy & Security**, scroll down and click **Open Anyway**, or
@@ -77,6 +79,15 @@ Build options, set as environment variables:
 
 `scripts/build.sh --zip` also writes a release zip to `build/`.
 
+### Tests
+
+```bash
+scripts/test.sh             # protocol unit tests + 200k fuzz iterations
+scripts/test.sh 5000000     # longer fuzz run
+```
+
+The tests use packets captured from a real ear (1). CI runs them on every push.
+
 ### Screenshots
 
 The images in this README are rendered from the app's real UI with sample data, so they never go stale. After changing the UI, run:
@@ -98,10 +109,12 @@ Click **Reconnect** in the panel. Only one app at a time can use the earbuds' co
 **My earbuds sound mono, quiet or muffled.**
 That's macOS, not NothingBar. When any app uses the earbuds' *microphone*, macOS switches them to the low-quality headset (call) profile. Go to **System Settings → Sound → Input** and choose your Mac's built-in mic or another microphone.
 
-**Logs.** NothingBar writes connection events to `~/Library/Logs/NothingBar.log`. To also log every Bluetooth packet (useful for bug reports and new models):
+**Logs.** NothingBar is sandboxed, so it writes connection events to
+`~/Library/Containers/io.github.nothingbar.NothingBar/Data/Library/Logs/NothingBar.log`.
+To also log every Bluetooth packet (useful for bug reports and new models):
 
 ```bash
-defaults write io.github.nothingbar.NothingBar verboseLogging -bool true
+defaults write ~/Library/Containers/io.github.nothingbar.NothingBar/Data/Library/Preferences/io.github.nothingbar.NothingBar verboseLogging -bool true
 ```
 
 Then quit and reopen NothingBar.
@@ -111,6 +124,10 @@ Then quit and reopen NothingBar.
 The earbuds expose a control service over Bluetooth Classic (RFCOMM). NothingBar opens that channel with Apple's IOBluetooth framework and exchanges small binary packets with it to read battery, read and change noise control, and so on. The protocol is documented in [PROTOCOL.md](PROTOCOL.md).
 
 NothingBar runs entirely on your Mac. It has no network access, no analytics and no accounts.
+
+## Security
+
+Everything NothingBar receives over Bluetooth is treated as untrusted. It only talks to paired earbuds over the Nothing control service, parses with strict size limits and validation, and runs in the App Sandbox with Bluetooth as its only entitlement. The parser is unit-tested against real captures and fuzzed on every build. See [SECURITY.md](SECURITY.md) for the full model and how to report a vulnerability.
 
 ## Contributing
 
@@ -122,12 +139,15 @@ Project layout:
 Sources/NothingBar/
   NothingBarApp.swift   app entry point and menu bar scene
   EarModel.swift        Bluetooth connection, framing, state
-  Protocol.swift        command IDs and value tables
+  Protocol.swift        command IDs, framing, parsing and decoding (pure, tested)
   Views.swift           the menu bar panel
   Screenshots.swift     renders README screenshots
   Log.swift             logging
+Tests/main.swift        protocol unit tests and fuzzer
+Resources/              sandbox entitlements
 scripts/
   build.sh              universal build and signing
+  test.sh               run tests and fuzzer
   screenshots.sh        regenerate docs/screenshots
 ```
 

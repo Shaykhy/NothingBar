@@ -45,7 +45,8 @@ for ARCH in arm64 x86_64; do
 done
 lipo -create build/obj/NothingBar-arm64 build/obj/NothingBar-x86_64 -output "$APP/Contents/MacOS/NothingBar"
 
-codesign --force --options runtime --timestamp=none --sign "$SIGN_IDENTITY" "$APP"
+codesign --force --options runtime --timestamp=none \
+  --entitlements Resources/NothingBar.entitlements --sign "$SIGN_IDENTITY" "$APP"
 echo "Built $APP ($(lipo -archs "$APP/Contents/MacOS/NothingBar"), signed: ${SIGN_IDENTITY})"
 
 if [[ "${1:-}" == "--zip" ]]; then

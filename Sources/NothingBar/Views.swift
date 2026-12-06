@@ -100,7 +100,7 @@ struct PanelView: View {
                     HStack {
                         ModeButton(title: "Off", symbol: "person.fill", selected: m.noise == .off) { m.setNoise(.off) }
                         ModeButton(title: "Transparency", symbol: "ear", selected: m.noise == .transparency) { m.setNoise(.transparency) }
-                        ModeButton(title: "Noise Cancel", symbol: "person.wave.2.fill", selected: m.noise?.isANC == true) {
+                        ModeButton(title: "ANC", symbol: "person.wave.2.fill", selected: m.noise?.isANC == true) {
                             m.setNoise(m.noise == .ancLow ? .ancLow : .ancHigh)
                         }
                     }

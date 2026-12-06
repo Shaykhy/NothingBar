@@ -26,7 +26,7 @@ final class EarModel: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDelega
     private var opening = false
     private var sdpTried = false
     private var seq: UInt8 = 0
-    private var rx: [UInt8] = []
+    private var parser = FrameParser()
     private var timer: Timer?
     private var disconnectNote: IOBluetoothUserNotification?
 
@@ -57,7 +57,10 @@ final class EarModel: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDelega
     // Discovery
 
     // Only the ear (1) is supported: other Nothing models use different command values.
-    private func isNothing(_ d: IOBluetoothDevice) -> Bool { (d.name ?? "").lowercased().contains("ear (1)") }
+    // Only paired devices: an unpaired device advertising the same name is ignored.
+    private func isNothing(_ d: IOBluetoothDevice) -> Bool {
+        d.isPaired() && (d.name ?? "").lowercased().contains("ear (1)")
+    }
 
     private func scanPaired() {
         let paired = (IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice]) ?? []
@@ -70,7 +73,7 @@ final class EarModel: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDelega
 
     private func adopt(_ d: IOBluetoothDevice) {
         device = d
-        deviceName = d.name ?? "Nothing ear"
+        deviceName = sanitized(d.name ?? "Nothing ear (1)")
         disconnectNote?.unregister()
         disconnectNote = d.register(forDisconnectNotification: self, selector: #selector(deviceDisconnected(_:device:)))
         audioConnected = d.isConnected()
@@ -81,7 +84,7 @@ final class EarModel: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDelega
     @objc func deviceConnected(_ n: IOBluetoothUserNotification, device d: IOBluetoothDevice) {
         guard isNothing(d) else { return }
         if d === device && controlReady { return }   // duplicate event for a link we already have
-        log("earbuds connected: \(d.name ?? "?")")
+        log("earbuds connected: \(sanitized(d.name ?? "?"))")
         adopt(d)
     }
 
@@ -96,7 +99,7 @@ final class EarModel: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDelega
 
     private func teardown() {
         channel?.setDelegate(nil); channel?.close(); channel = nil
-        controlReady = false; opening = false; rx.removeAll(); ringing = false
+        controlReady = false; opening = false; parser.reset(); ringing = false
     }
 
     private func tick() {
@@ -126,8 +129,12 @@ final class EarModel: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDelega
             d.performSDPQuery(self, uuids: [uuid])
             return   // continue in sdpQueryComplete
         } else {
-            chID = 15
-            log("SDP found nothing, falling back to channel 15")
+            // Fail closed: without the Nothing control service, don't guess a channel and
+            // send commands to whatever else might be listening there.
+            log("Nothing control service not found; not connecting")
+            status = "Control service not found"
+            opening = false
+            return
         }
         var ch: IOBluetoothRFCOMMChannel?
         let r = d.openRFCOMMChannelAsync(&ch, withChannelID: chID, delegate: self)
@@ -165,8 +172,12 @@ final class EarModel: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDelega
     }
 
     func rfcommChannelData(_ ch: IOBluetoothRFCOMMChannel!, data p: UnsafeMutableRawPointer!, length n: Int) {
-        rx += Array(UnsafeBufferPointer(start: p.assumingMemoryBound(to: UInt8.self), count: n))
-        parse()
+        guard let p, n > 0 else { return }
+        let bytes = Array(UnsafeBufferPointer(start: p.assumingMemoryBound(to: UInt8.self), count: n))
+        for m in parser.feed(bytes) {
+            logPacket("<- \(String(format: "%04x", m.cmd)) \(hex(m.payload))")
+            if let e = decode(m) { apply(e) }
+        }
     }
 
     // Framing
@@ -174,56 +185,22 @@ final class EarModel: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDelega
     func send(_ cmd: UInt16, _ payload: [UInt8] = []) {
         guard let ch = channel, controlReady else { return }
         seq = seq >= 250 ? 1 : seq + 1
-        var f: [UInt8] = [0x55, 0x60, 0x01, UInt8(cmd & 0xff), UInt8(cmd >> 8),
-                          UInt8(payload.count & 0xff), UInt8(payload.count >> 8), seq] + payload
-        let c = crc16(f); f += [UInt8(c & 0xff), UInt8(c >> 8)]
+        var f = Frame.encode(cmd: cmd, payload: payload, seq: seq)
         logPacket("-> \(hex(f))")
         let r = f.withUnsafeMutableBytes { ch.writeSync($0.baseAddress, length: UInt16($0.count)) }
         if r != kIOReturnSuccess { log(String(format: "write failed 0x%x", r)) }
     }
 
-    private func parse() {
-        while true {
-            if let i = rx.firstIndex(of: 0x55), i > 0 { rx.removeFirst(i) } else if rx.first != 0x55 { rx.removeAll(); return }
-            guard rx.count >= 8 else { return }
-            let control = UInt16(rx[1]) | UInt16(rx[2]) << 8
-            let len = Int(rx[5]) | Int(rx[6]) << 8
-            _ = control
-            guard len < 1024 else { rx.removeFirst(); continue }
-            let body = 8 + len
-            guard rx.count >= body else { return }
-            // The ear (1) sends replies without a CRC even when the header flag says otherwise,
-            // so only consume two trailing bytes if they really are this frame's CRC.
-            var total = body
-            if rx.count >= body + 2 {
-                let c = crc16(Array(rx[0..<body]))
-                if rx[body] == UInt8(c & 0xff) && rx[body + 1] == UInt8(c >> 8) { total = body + 2 }
-            }
-            let msg = Array(rx[0..<total]); rx.removeFirst(total)
-            logPacket("<- \(hex(msg))")
-            handle(UInt16(msg[3]) | UInt16(msg[4]) << 8, Array(msg[8..<(8 + len)]))
-        }
-    }
-
-    private func handle(_ cmd: UInt16, _ p: [UInt8]) {
-        switch cmd {
-        case Cmd.batteryNtfy1, Cmd.batteryNtfy2:
-            guard let count = p.first else { return }
-            for i in 0..<Int(count) {
-                let idx = 1 + i * 2; guard idx + 1 < p.count else { break }
-                let b = Battery(level: Int(p[idx + 1] & 0x7f), charging: p[idx + 1] & 0x80 != 0)
-                switch p[idx] { case 0x02: left = b; case 0x03: right = b; case 0x04: caseBat = b; default: break }
-            }
-        case Cmd.ancNtfy1, Cmd.ancNtfy2:
-            if p.count > 1, let m = Noise(rawValue: p[1]) { noise = m }
-        case Cmd.eqNtfy, Cmd.eqNtfyAlt:
-            if let b = p.first, let e = EQ(rawValue: b) { eq = e }
-        case Cmd.latRet, Cmd.latNtfy:
-            if let b = p.first { lowLatency = b == 0x01 }
-        case Cmd.fwRet:
-            let s = String(bytes: p.filter { (32...126).contains($0) }, encoding: .ascii) ?? ""
-            if !s.isEmpty { firmware = s }
-        default: break
+    private func apply(_ e: EarEvent) {
+        switch e {
+        case let .battery(l, r, c):
+            if let l { left = l }
+            if let r { right = r }
+            if let c { caseBat = c }
+        case let .noise(n): noise = n
+        case let .eq(q): eq = q
+        case let .lowLatency(on): lowLatency = on
+        case let .firmware(f): firmware = f
         }
     }
 
