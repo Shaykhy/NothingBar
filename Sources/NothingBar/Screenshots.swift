@@ -32,22 +32,16 @@ enum Screenshots {
         app.activate(ignoringOtherApps: true)   // controls render in their active (tinted) state
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
 
+        // All images share the tallest panel's height (shorter panels are padded with
+        // transparent space below), so they line up when shown side by side.
+        let canvasHeight = shots.map { panelSize(for: $0).height }.max() ?? 0
+
         for shot in shots {
-            let model = EarModel(demo: true)
-            shot.configure(model)
             let appearance = NSAppearance(named: shot.appearance)!
-
-            let root = PanelView()
-                .environmentObject(model)
-                .background(Color(nsColor: .windowBackgroundColor))
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1))
-                .padding(24)   // transparent margin around the panel
-
-            let host = NSHostingView(rootView: root)
+            let host = NSHostingView(rootView: panel(for: shot)
+                .frame(height: canvasHeight, alignment: .top))
             host.appearance = appearance
-            let size = host.fittingSize
+            let size = NSSize(width: host.fittingSize.width, height: canvasHeight)
             host.frame = NSRect(origin: .zero, size: size)
 
             let window = KeyWindow(contentRect: NSRect(x: -10_000, y: -10_000, width: size.width, height: size.height),
@@ -78,6 +72,25 @@ enum Screenshots {
                 print("wrote \(url.path) (\(rep.pixelsWide)x\(rep.pixelsHigh))")
             }
         }
+    }
+
+    /// The panel as it appears in screenshots: real PanelView, sample data, rounded card, transparent margin.
+    private static func panel(for shot: Shot) -> some View {
+        let model = EarModel(demo: true)
+        shot.configure(model)
+        return PanelView()
+            .environmentObject(model)
+            .background(Color(nsColor: .windowBackgroundColor))
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1))
+            .padding(24)
+    }
+
+    private static func panelSize(for shot: Shot) -> NSSize {
+        let host = NSHostingView(rootView: panel(for: shot))
+        host.appearance = NSAppearance(named: shot.appearance)
+        return host.fittingSize
     }
 }
 
