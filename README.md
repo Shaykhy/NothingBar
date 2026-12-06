@@ -11,7 +11,7 @@ Battery, noise control, EQ and more, right in your menu bar. It appears only whi
 ![Swift 5.9+](https://img.shields.io/badge/Swift-5.9%2B-F05138?logo=swift&logoColor=white)
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 
-<img src="docs/screenshots/panel-dark.png" width="300" alt="NothingBar panel in dark mode, noise cancellation on">&nbsp;&nbsp;<img src="docs/screenshots/panel-light.png" width="300" alt="NothingBar panel in light mode, transparency on">
+<img src="docs/screenshots/panel-dark.png" width="32%" alt="NothingBar panel in dark mode, noise cancellation on">&nbsp;<img src="docs/screenshots/panel-light.png" width="32%" alt="NothingBar panel in light mode, transparency on">&nbsp;<img src="docs/screenshots/panel-charging-dark.png" width="32%" alt="NothingBar panel showing all three batteries charging">
 
 </div>
 
@@ -31,8 +31,6 @@ Nothing doesn't make a Mac app for its earbuds, so on macOS the ear (1) is just 
 - **Opens at login**, so it's always ready (you can turn this off).
 - **Light and dark mode**, and native SwiftUI throughout.
 
-<img src="docs/screenshots/panel-charging-dark.png" width="300" alt="NothingBar panel showing all three batteries charging" align="right">
-
 ## Install
 
 1. Download `NothingBar-<version>.zip` from the [latest release](../../releases/latest).
@@ -43,8 +41,6 @@ Nothing doesn't make a Mac app for its earbuds, so on macOS the ear (1) is just 
 4. When asked, **allow Bluetooth access**. NothingBar needs it to talk to your earbuds.
 
 That's it. Connect your ear (1) and the icon appears in the menu bar.
-
-<br clear="right">
 
 ## Requirements
 
