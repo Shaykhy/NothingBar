@@ -20,7 +20,7 @@ struct NothingBarApp: App {
         MenuBarExtra(isInserted: Binding(get: { model.audioConnected }, set: { _ in })) {
             PanelView().environmentObject(model)
         } label: {
-            Image(systemName: "earbuds")
+            Image(nsImage: MenuBarIcon.image)
         }
         .menuBarExtraStyle(.window)
     }

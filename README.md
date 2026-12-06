@@ -158,6 +158,8 @@ The protocol details come from the community's reverse-engineering work:
 - [BudsLink](https://github.com/maniacx/BudsLink) by maniacx: the ear (1) command set and value tables
 - [Creating a Linux controller for the Nothing Ear (2)](https://bharadwaj-raju.github.io/posts/nothing-ear-2-on-linux) by Bharadwaj Raju: packet framing and captures
 
+The earbud and case illustrations in `Resources/Art` were generated with Google Gemini.
+
 ## Disclaimer
 
 NothingBar is an independent project. It is not affiliated with, endorsed by or sponsored by Nothing Technology Limited. "Nothing" and "Nothing ear" are trademarks of their respective owner. NothingBar only changes the settings the official app exposes, and it does not modify earbud firmware. Use it at your own risk.
