@@ -11,7 +11,7 @@ Battery, noise control, EQ and more, right in your menu bar. It appears only whi
 ![Swift 5.9+](https://img.shields.io/badge/Swift-5.9%2B-F05138?logo=swift&logoColor=white)
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 
-<img src="docs/screenshots/panel-dark.png" width="32%" alt="NothingBar panel in dark mode, noise cancellation on">&nbsp;<img src="docs/screenshots/panel-light.png" width="32%" alt="NothingBar panel in light mode, transparency on">&nbsp;<img src="docs/screenshots/panel-charging-dark.png" width="32%" alt="NothingBar panel showing all three batteries charging">
+<img src="docs/screenshots/panel-dark.png" width="32%" align="top" alt="NothingBar panel in dark mode, noise cancellation on">&nbsp;<img src="docs/screenshots/panel-light.png" width="32%" align="top" alt="NothingBar panel in light mode, transparency on">&nbsp;<img src="docs/screenshots/panel-charging-dark.png" width="32%" align="top" alt="NothingBar panel showing all three batteries charging">
 
 </div>
 
