@@ -13,6 +13,7 @@ VERSION="${VERSION:-1.0.0}"
 BUNDLE_ID="${BUNDLE_ID:-io.github.nothingbar.NothingBar}"
 MIN_MACOS="14.0"
 SIGN_IDENTITY="${SIGN_IDENTITY:--}"
+SANDBOX="${SANDBOX:-1}"   # 0 = no App Sandbox (only for scripts/screenshots.sh)
 APP="build/NothingBar.app"
 
 rm -rf "$APP"
@@ -45,8 +46,9 @@ for ARCH in arm64 x86_64; do
 done
 lipo -create build/obj/NothingBar-arm64 build/obj/NothingBar-x86_64 -output "$APP/Contents/MacOS/NothingBar"
 
-codesign --force --options runtime --timestamp=none \
-  --entitlements Resources/NothingBar.entitlements --sign "$SIGN_IDENTITY" "$APP"
+ENTITLEMENTS=()
+[[ "$SANDBOX" == 1 ]] && ENTITLEMENTS=(--entitlements Resources/NothingBar.entitlements)
+codesign --force --options runtime --timestamp=none "${ENTITLEMENTS[@]}" --sign "$SIGN_IDENTITY" "$APP"
 echo "Built $APP ($(lipo -archs "$APP/Contents/MacOS/NothingBar"), signed: ${SIGN_IDENTITY})"
 
 if [[ "${1:-}" == "--zip" ]]; then

@@ -67,9 +67,13 @@ enum Screenshots {
             window.orderOut(nil)
 
             let url = dir.appendingPathComponent(shot.file)
-            if let png = rep.representation(using: .png, properties: [:]) {
-                try? png.write(to: url)
+            do {
+                guard let png = rep.representation(using: .png, properties: [:]) else { throw CocoaError(.fileWriteUnknown) }
+                try png.write(to: url)
                 print("wrote \(url.path) (\(rep.pixelsWide)x\(rep.pixelsHigh))")
+            } catch {
+                FileHandle.standardError.write(Data("error: couldn't write \(url.path): \(error)\n".utf8))
+                exit(1)
             }
         }
     }
